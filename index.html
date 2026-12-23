@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#fbdce5" />
+    <title>英検5級・赤シート</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #ffffff;
+        --bar: #f4f6f1;
+        --ink: #1c1e1a;
+        --sub: #5c6257;
+        --line: #e3e6de;
+        --zebra: #fafbf8;
+        --ja: #d4000f;
+        --green: #d6336c;
+        --green-deep: #a61e4d;
+        --green-tint: #fdf0f4;
+        --btn: #ffffff;
+        --btn-line: #c9d2bd;
+        --sheet-a: rgba(235, 0, 20, 0.30);
+        --sheet-b: rgba(235, 0, 20, 0.20);
+        --sheet-edge: rgba(190, 0, 14, 0.60);
+        --handle: #c80010;
+        --shadow: rgba(60, 20, 20, 0.25);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17191d;
+          --bar: #1e2126;
+          --ink: #f0f1ee;
+          --sub: #a8aea2;
+          --line: #2c3038;
+          --zebra: #1b1e23;
+          --ja: #ff6a6a;
+          --green: #f783ac;
+          --green-deep: #ffa8c5;
+          --green-tint: #26331c;
+          --btn: #23272e;
+          --btn-line: #3d4a35;
+          --sheet-a: rgba(235, 0, 20, 0.34);
+          --sheet-b: rgba(235, 0, 20, 0.24);
+          --sheet-edge: rgba(255, 90, 90, 0.65);
+          --handle: #d81a28;
+          --shadow: rgba(0, 0, 0, 0.5);
+        }
+      }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN",
+          "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button { font: inherit; cursor: pointer; }
+      button:disabled { cursor: default; opacity: 0.42; }
+
+      /* ---------- toolbar ---------- */
+      .toolbar {
+        background: var(--bar);
+        border-bottom: 1px solid var(--line);
+        padding: 10px 16px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .trow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+      .tab {
+        min-height: 38px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1.5px solid var(--btn-line);
+        background: var(--btn);
+        color: var(--ink);
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .tab .n { font-size: 12.5px; font-weight: 500; color: var(--sub); margin-left: 5px; }
+      .tab.active { background: var(--green); border-color: var(--green); color: #fff; }
+      .tab.active .n { color: rgba(255,255,255,0.85); }
+      @media (prefers-color-scheme: dark) {
+        .tab.active { color: #16210d; }
+        .tab.active .n { color: rgba(22,33,13,0.75); }
+      }
+      .block-wrap { display: flex; align-items: center; gap: 6px; }
+      .block-wrap label { font-size: 14px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+      .block-select {
+        min-height: 38px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1.5px solid var(--btn-line);
+        background: var(--btn);
+        color: var(--ink);
+        font: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .spacer { flex: 1; }
+      .sheet-toggle {
+        min-height: 38px;
+        padding: 6px 16px;
+        border-radius: 999px;
+        border: 1.5px solid var(--handle);
+        background: var(--btn);
+        color: var(--handle);
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .sheet-toggle.on { background: var(--handle); color: #fff; }
+      .counts { font-size: 14px; color: var(--sub); white-space: nowrap; }
+      .counts b { color: var(--ink); font-size: 15px; }
+      .act {
+        min-height: 38px;
+        padding: 6px 14px;
+        border-radius: 10px;
+        border: 1.5px solid var(--green);
+        background: var(--btn);
+        color: var(--green-deep);
+        font-size: 14.5px;
+        font-weight: 700;
+      }
+      .act.primary { background: var(--green); color: #fff; }
+      @media (prefers-color-scheme: dark) { .act.primary { color: #16210d; } }
+      .act.plain { border-color: var(--btn-line); color: var(--sub); font-weight: 600; }
+      .act.danger { border-color: var(--handle); color: var(--handle); }
+      .status { font-size: 13.5px; color: var(--sub); }
+      .status b { color: var(--green-deep); }
+      .note { font-size: 12px; color: var(--sub); }
+
+      /* ---------- list ---------- */
+      .list-wrap { flex: 1; position: relative; min-height: 0; }
+      .scroller {
+        position: absolute; inset: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+      .content { position: relative; }
+      .row {
+        display: grid;
+        grid-template-columns: 54px 46px minmax(170px, 300px) 1fr;
+        align-items: center;
+        column-gap: 10px;
+        min-height: 43px;
+        padding: 7px 18px 7px 10px;
+        border-bottom: 1px solid var(--line);
+        cursor: pointer;
+      }
+      .row:nth-child(even) { background: var(--zebra); }
+      .row.checked { background: var(--green-tint); }
+      .row input[type="checkbox"] {
+        width: 23px; height: 23px;
+        margin: 0 auto;
+        accent-color: var(--green);
+        cursor: pointer;
+      }
+      .no {
+        font-size: 13.5px; color: var(--sub); text-align: right;
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+      }
+      .en { font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+      .ja {
+        font-size: 15.5px; line-height: 1.45;
+        color: var(--ja);
+        transition: opacity 0.12s linear;
+      }
+      .row.hide-ja .ja { opacity: 0; }
+      .empty {
+        padding: 48px 20px;
+        text-align: center;
+        color: var(--sub);
+        font-size: 15px;
+        line-height: 1.8;
+      }
+
+      /* ---------- red sheet ---------- */
+      .sheet {
+        position: absolute;
+        left: 0; right: 0;
+        z-index: 5;
+        display: none;
+        pointer-events: none;
+        background: linear-gradient(180deg, var(--sheet-a), var(--sheet-b) 55%, var(--sheet-a));
+        border-top: 2px solid var(--sheet-edge);
+        border-bottom: 2px solid var(--sheet-edge);
+        box-shadow: 0 3px 14px var(--shadow);
+      }
+      .sheet.on { display: block; }
+      .handle {
+        position: absolute;
+        right: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: auto;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        background: var(--handle);
+        color: #fff;
+        border-radius: 999px;
+        width: 42px;
+        padding: 18px 0;
+        text-align: center;
+        writing-mode: vertical-rl;
+        white-space: nowrap;
+        letter-spacing: 0.22em;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: grab;
+        box-shadow: 0 2px 8px var(--shadow);
+      }
+      .handle:active { cursor: grabbing; }
+      .handle:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+      .resize {
+        position: absolute;
+        left: 0; right: 0;
+        bottom: -9px;
+        height: 18px;
+        pointer-events: auto;
+        touch-action: none;
+        cursor: ns-resize;
+      }
+      .resize::after {
+        content: "";
+        position: absolute;
+        left: 50%; top: 50%;
+        transform: translate(-50%, -50%);
+        width: 58px; height: 6px;
+        border-radius: 999px;
+        background: var(--sheet-edge);
+      }
+
+      @media (max-width: 640px) {
+        .toolbar { padding: 8px 10px; }
+        .row { grid-template-columns: 44px 42px minmax(118px, 40%) 1fr; padding-right: 52px; }
+        .no { font-size: 12.5px; }
+        .en { font-size: 15.5px; }
+        .ja { font-size: 14.5px; }
+        .tab { padding: 6px 10px; font-size: 14px; }
+        .act { padding: 6px 10px; font-size: 13.5px; }
+        .handle { right: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="trow">
+        <nav class="tabs" id="tabs" aria-label="カテゴリ"></nav>
+        <div class="block-wrap">
+          <label for="blockSelect">範囲</label>
+          <select class="block-select" id="blockSelect" aria-label="範囲（1000個ずつ）"></select>
+        </div>
+        <div class="spacer"></div>
+        <button class="sheet-toggle" id="sheetToggle" aria-pressed="false">赤シート OFF</button>
+      </div>
+      <div class="trow">
+        <span class="counts" id="counts"></span>
+        <button class="act primary" id="keepChecked">チェックしたものだけ残す</button>
+        <button class="act primary" id="keepUnchecked">していないものだけ残す</button>
+        <button class="act" id="showAll">全部戻す</button>
+        <span id="clearArea">
+          <button class="act plain" id="clearChecks">この範囲のチェックを全部外す</button>
+        </span>
+        <div class="spacer"></div>
+        <span class="status" id="status"></span>
+        <span class="note">個人学習用 ver1</span>
+      </div>
+    </header>
+
+    <div class="list-wrap" id="listWrap">
+      <div class="scroller" id="scroller">
+        <div class="content" id="content"></div>
+      </div>
+      <div class="sheet" id="sheet">
+        <div class="handle" id="handle" tabindex="0" role="slider" aria-label="シートを動かす（上下キーでも動きます）">シートを動かす</div>
+        <div class="resize" id="resize" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      var DATA = {"categories":[{"key":"単語","label":"単語","items":[["I","私は"],["am","です"],["I'm","私は～です"],["you","あなたは"],["are","です"],["You're","あなたは～です"],["he","彼は"],["is","です"],["she","彼女は"],["He's","彼は～です"],["She's","彼女は～です"],["a","1人の・1つの"],["student","生徒"],["a","1つの"],["teacher","先生"],["we","私たちは"],["students","生徒たち"],["they","彼らは・彼女らは"],["it","それは"],["dog","犬"],["It's","それは～です"],["this","これは、この"],["book","本"],["that","あれは、あの"],["desk","机"],["my","私の"],["your","あなたの"],["his","彼の"],["her","彼女の"],["not","～でない"],["aren't","～ではありません"],["isn't","～ではありません"],["Are","～ですか"],["yes","はい"],["no","いいえ"],["Is","～ですか"],["what","何"],["who","だれ"],["where","どこ"],["on","～に、～の上に"],["the","その"],["in","～に、～の中に"],["bag","かばん"],["an","1つの"],["apple","りんご"],["egg","たまご"],["they","彼らは・彼女らは・それらは（物のとき）"],["books","本（複数）"],["dogs","犬たち"],["boxes","箱（複数）"],["watches","腕時計（複数）"],["children","子供たち"],["many","たくさんの"],["people","人々"],["here","ここに"],["two","2"],["three","3"],["apples","りんご（複数）"],["these","これらは"],["books","本たち"],["those","あれらは"],["desks","机（複数）"],["they","彼らは、彼女らは、それらは"],["desks","机たち"],["new","新しい"],["big","大きな"],["very","とても"],["and","そして"],["interesting","面白い"],["cute","かわいい"],["play","する"],["tennis","テニス"],["like","好きだ"],["music","音楽"],["every","毎～"],["day","日"],["park","公園"],["don't","しない"],["do","しますか"],["do","する"],["plays","する"],["likes","好きだ"],["watches","見る"],["TV","テレビ"],["studies","勉強します、社会"],["doesn't","～しません"],["Does","しますか"],["does","します"],["usually","たいてい"],["get","着く、得る"],["up","上へ"],["early","早く"],["always","いつも"],["busy","忙しい"],["sport","スポーツ"],["live","住む"],["when","いつ"],["study","勉強する"],["at","～に、～で"],["night","夜"],["time","時間"],["seven","7"],["whose","だれの"],["how","どう"],["have","持っている"],["have","持っている・飼っている（動物のとき）"],["old","古い、～歳"],["twelve","12"],["go","行く"],["to","～へ、～に"],["school","学校"],["by","で"],["bus","バス"],["goes","行きます（he/sheのとき）"],["can","できる"],["swim","泳ぐ"],["can't","できない"],["Can","できますか、してもいいですか"],["use","使う"],["pen","ペン"],["sit","座る"],["down","下へ"],["stand","立つ"],["please","お願いします"],["please","お願いします、どうぞ"],["Don't","しないで"],["run","走る"],["Let's","一緒にしよう"],["running","走っている"],["now","今"],["making","作っている"],["cake","ケーキ"],["swimming","泳いでいる"],["running","走っていない"],["doing","している"],["reading","読んでいる"],["playing","している"],["was","でした"],["were","でした"],["yesterday","昨日"],["wasn't","〜ではありませんでした／〜くありませんでした"],["weren't","ではありませんでした"],["Were","〜でしたか"],["Were","でしたか"],["wasn't","ではありませんでした"],["Was","〜でしたか"],["played","した"],["studied","勉強した"],["last","前の"],["went","行った"],["came","来た"],["home","家に"],["saw","見た"],["ate","食べた"],["didn't","しませんでした"],["Did","しましたか"],["did","した"],["under","下に"],["near","～の近くに"],["door","ドア"],["behind","後ろに"],["front","前"],["of","の"],["station","駅"],["come","来る"],["from","出身で、から"],["letter","手紙"],["with","～と一緒に"],["waiting","待っている"],["for","のために"],["birthday","誕生日"],["there","そこに"],["him","彼を、彼に"],["know","知っている"],["me","私を、私に"],["them","彼らを、彼らに"],["and","と"],["soccer","サッカー"],["but","しかし"],["happy","うれしい、幸せな"],["because","なぜなら"],["today","今日"],["racket","ラケット"],["free","自由な"],["read","読む"],["listen","聴く"],["look","見る"],["picture","絵、写真"],["bed","ベッド"],["ten","10"],["family","家族"],["father","父"],["mother","母"],["Dad","お父さん"],["Papa","パパ"],["Mom","お母さん"],["Mum","お母さん（イギリス英語）"],["sister","姉か妹"],["brother","兄、弟"],["any","いくつかの"],["siblings","兄弟姉妹"],["one","1人"],["sibling","兄弟姉妹の1人"],["grandfather","祖父"],["grandmother","祖母"],["Grandpa","おじいちゃん"],["Grandma","おばあちゃん"],["has","持つ"],["son","息子"],["daughter","娘"],["cousin","いとこ"],["uncle","おじ"],["aunt","おば"],["girl","女の子"],["boy","男の子"],["baby","赤ちゃん"],["woman","女性"],["man","男性"],["teachers","先生たち"],["elementary","初歩の、小学校の"],["junior","年下の、中学校の"],["high","高い、高校の"],["have","受ける"],["class","授業"],["classroom","教室"],["textbook","教科書"],["club","部、クラブ"],["Japanese","日本語"],["math","算数"],["science","理科"],["social","社会の"],["PE","体育"],["art","美術"],["subject","科目"],["gym","体育館"],["test","テスト"],["exam","試験"],["homeroom","担任のクラス"],["room","部屋"],["good","よい"],["friends","友達"],["homework","宿題"],["classmate","同級生"],["reads","読む"],["pages","ページ"],["blackboard","黒板"],["notebook","ノート"],["pencil","鉛筆"],["eraser","消しゴム"],["case","入れ物、筆箱"],["ruler","定規"],["fruit","果物"],["oranges","オレンジ"],["bananas","バナナ"],["eat","食べる"],["melon","メロン"],["strawberries","いちご"],["pineapple","パイナップル"],["this","こちらは"],["is","～です"],["cherry","さくらんぼ"],["cherries","さくらんぼ"],["grapes","ぶどう"],["peach","桃"],["vegetable","野菜"],["salad","サラダ"],["potatoes","じゃがいも"],["carrots","にんじん"],["onions","玉ねぎ"],["pumpkin","かぼちゃ"],["cabbage","キャベツ"],["cucumber","きゅうり"],["radish","大根（Japanese radish）"],["broccoli","ブロッコリー"],["beans","豆"],["Bread","パン"],["food","食べ物"],["doughnut","ドーナツ"],["too","も"],["Chicken","鶏肉"],["beef","牛肉"],["meat","肉"],["dish","皿"],["soup","スープ"],["water","水"],["rice","米、ご飯"],["ball","ボール"],["salt","塩"],["spaghetti","スパゲッティ"],["curry","カレー"],["like","好きである"],["ketchup","ケチャップ"],["soy","大豆、しょうゆ"],["sauce","ソース、しょうゆ"],["butter","バター"],["hamburger","ハンバーガー"],["pizza","ピザ"],["drink","飲み物、飲む"],["tea","紅茶"],["coffee","コーヒー"],["juice","ジュース"],["put","置く"],["sugar","砂糖"],["milk","牛乳"],["cup","カップ"],["glass","コップ"],["pet","ペット"],["fish","魚"],["pets","ペット"],["sheep","羊"],["cow","牛"],["cat","猫"],["rabbit","うさぎ"],["mouse","ねずみ"],["monkey","猿"],["bear","熊"],["pig","豚"],["horse","馬"],["frog","かえる"],["bird","鳥"],["animals","動物"],["tiger","虎"],["snake","蛇"],["elephant","象"],["nature","自然"],["see","見る"],["river","川"],["mountain","山"],["bridge","橋"],["flower","花"],["tree","木"],["sky","空"],["star","星"],["lake","湖"],["sea","海"],["island","島"],["sunflower","ひまわり"],["leaf","葉っぱ"],["acorn","どんぐり"],["leaves","葉っぱ"],["rose","バラ"],["house","家"],["staircase","階段"],["bathtub","浴槽"],["bathroom","浴室"],["window","窓"],["kitchen","台所"],["gate","門"],["garden","庭"],["roof","屋根"],["floor","床"],["bedroom","寝室"],["living","居間の"],["dining","食事の"],["take","撮る、浴びる"],["bath","お風呂"],["wall","壁"],["sofa","ソファー"],["cupboard","食器棚"],["bookshelf","本棚"],["washing","洗うこと"],["machine","機械"],["city","市"],["hall","建物"],["street","通り"],["town","町"],["place","場所"],["hospital","病院"],["library","図書館"],["map","地図"],["pictures","絵"],["museum","博物館・美術館"],["way","道"],["supermarket","スーパー"],["post","郵便"],["office","職場"],["bank","銀行"],["restaurant","レストラン"],["pool","プール"],["hotel","ホテル"],["wait","待つ"],["stop","止まる"],["watch","見る"],["movie","映画"],["theater","劇場"],["airport","空港"],["lunch","昼食"],["cafeteria","学校などの食堂"],["department","部門"],["store","店"],["tower","塔"],["zoo","動物園"],["beach","海辺"],["shop","店"],["bookstore","本屋"],["shopping","買い物"],["mall","商業施設"],["temple","お寺"],["camera","カメラ"],["newspaper","新聞"],["table","テーブル、卓球の台"],["umbrella","傘"],["are","～です"],["chair","椅子"],["stool","背もたれのないいす"],["cap","帽子"],["shirt","シャツ"],["computer","コンピューター"],["hair","髪"],["knees","膝"],["legs","脚"],["eyes","目"],["ears","耳"],["hands","手"],["head","頭"],["shoulder","肩"],["body","体"],["heart","心臓"],["tooth","歯（1本）"],["teeth","歯（複数）"],["face","顔"],["mouth","口"],["nose","鼻"],["eyebrows","眉毛"],["lips","唇"],["neck","首"],["forehead","おでこ"],["back","戻って"],["arm","腕"],["fingers","指"],["thumbs","親指"],["ankle","足首"],["foot","足"],["feet","両足（足の複数形）"],["color","色"],["pink","ピンク"],["yellow","黄色"],["red","赤"],["green","緑"],["white","白"],["blue","青"],["black","黒"],["purple","紫色"],["bad","悪い"],["large","大きい"],["small","小さい"],["short","短い"],["long","長い"],["strong","強い"],["famous","有名な"],["beautiful","美しい"],["nice","親切な、いい"],["hot","熱い、暑い"],["cold","冷たい、寒い"],["great","すばらしい"],["sweet","甘い"],["easy","簡単な"],["difficult","むずかしい"],["right","よい"],["hand","手"],["left","左に"],["hungry","おなかがすいた"],["sorry","ごめんなさい"],["fine","元気な"],["sad","悲しい"],["kind","親切な"],["angry","怒った"],["pretty","かわいい"],["tired","疲れた"],["cool","かっこいい"],["weather","天気"],["sunny","晴れた"],["cloudy","くもりの"],["windy","風が強い"],["rainy","雨が降っている"],["snowy","雪が降っている"],["spring","春"],["season","季節"],["in","の中で"],["summer","夏"],["fall","秋"],["autumn","秋"],["same","同じ"],["winter","冬"],["trip","旅行"],["to","へ"],["car","車"],["subway","地下鉄"],["airplane","飛行機"],["plane","飛行機"],["bicycle","自転車"],["train","電車"],["ship","船"],["taxi","タクシー"],["bike","自転車"],["travel","旅行する"],["country","国"],["basketball","バスケットボール"],["baseball","野球"],["badminton","バドミントン"],["surfing","サーフィン"],["boxing","ボクシング"],["volleyball","バレーボール"],["runs","走ります"],["marathon","マラソン"],["golf","ゴルフ"],["harmonica","ハーモニカ"],["piano","ピアノ"],["violin","バイオリン"],["guitar","ギター"],["drums","ドラム"],["trumpet","トランペット"],["flute","フルート"],["swimming","泳ぐこと"],["nurse","看護師"],["doctor","医者"],["player","選手"],["job","仕事、できばえ"],["musician","音楽家"],["farmer","農家"],["scientist","科学者"],["dancer","ダンサー"],["driver","運転手"],["police","警察"],["officer","役人・係の人"],["pianist","ピアニスト"],["pilot","パイロット"],["singer","歌手"],["waiter","ウェイター"],["waitress","ウェイトレス"],["worker","働く人"],["field","野外、グラウンド"],["festival","祭り"],["entrance","入学、入り口"],["ceremony","式"],["party","パーティー"],["farewell","別れ"],["at","に"],["fun","楽しみ"],["event","行事、出来事"],["game","試合"],["wears","着る、身に付ける"],["suit","スーツ"],["clothes","服"],["blouse","ブラウス"],["sweater","セーター"],["dress","ドレス"],["skirt","スカート"],["pants","ズボン"],["shorts","半ズボン"],["gloves","手袋"],["scarf","マフラー"],["shoe","靴の片方"],["shoes","靴"],["pajamas","パジャマ"],["socks","靴下"],["coat","コート"],["hat","帽子"],["T-shirt","Tシャツ"],["boots","ブーツ"],["one","1つの"],["apples","りんごたち"],["four","4"],["five","5"],["six","6"],["eight","8"],["nine","9"],["eleven","11"],["thirteen","13"],["fourteen","14"],["fifteen","15"],["sixteen","16"],["seventeen","17"],["eighteen","18"],["nineteen","19"],["twenty","20"],["thirty","30"],["forty","40"],["fifty","50"],["sixty","60"],["seventy","70"],["eighty","80"],["ninety","90"],["hundred","100"],["6:00","6時"],["6:20","6時20分"],["6:40","6時40分"],["7:00","7時"],["7:30","7時30分"],["7:50","7時50分"],["6:14","6時14分"],["6:44","6時44分"],["8:10","8時10分"],["$102","102ドル"],["$112","112ドル"],["$120","120ドル"],["$122","122ドル"],["sixty-five","65"],["years","年"],["first","1番目の、21番目の、31番目の"],["month","月"],["second","2番目の、22番目の"],["third","3番目の、23番目の"],["fourth","4番目の、24番目の"],["fifth","5番目の、25番目の"],["sixth","6番目の、26番目の"],["seventh","7番目の、27番目の"],["eighth","8番目の、28番目の"],["ninth","9番目の、29番目の"],["tenth","10番目の"],["eleventh","11番目の"],["twelfth","12番目の"],["thirteenth","13番目の"],["fourteenth","14番目の"],["fifteenth","15番目の"],["sixteenth","16番目の"],["seventeenth","17番目の"],["eighteenth","18番目の"],["nineteenth","19番目の"],["twentieth","20番目の"],["twenty-first","21番目"],["twenty-second","22番目"],["twenty-third","23番目"],["twenty-fourth","24番目"],["twenty-fifth","25番目"],["twenty-sixth","26番目"],["twenty-seventh","27番目"],["twenty-eighth","28番目"],["twenty-ninth","29番目"],["thirtieth","30番目の"],["thirty-first","31番目"],["minutes","分"],["hour","時間"],["date","日付"],["week","週"],["year","年"],["weekend","週末"],["morning","朝"],["afternoon","午後"],["evening","晩"],["midnight","真夜中"],["next","次の"],["day","曜日、日"],["begin","始める"],["begins","始める"],["brush","みがく"],["teeth","歯"],["brushes","みがく"],["buy","買う"],["buys","買う"],["call","呼ぶ"],["calls","電話する"],["carry","運ぶ"],["carries","運ぶ"],["clean","掃除する"],["cleans","掃除する"],["close","閉める"],["closes","閉める"],["comes","来る"],["cook","料理する"],["cooks","料理する"],["dinner","夕食"],["cut","切る"],["cuts","切る"],["draw","描く"],["draws","描く"],["drinks","飲む"],["eats","食べる"],["enjoy","楽しむ"],["enjoys","楽しむ"],["excuse","すみませんと言うときの言葉"],["excuse","休んでよいと許す"],["excuses","休んでよいと許す"],["me","私に"],["gets","得る"],["goes","行く"],["guess","当てる"],["answer","答え"],["guesses","当てる"],["number","数"],["help","手伝う"],["helps","助ける"],["join","参加する"],["team","チーム"],["joins","参加する"],["jump","跳ぶ"],["jumps","跳ぶ"],["knows","知っている"],["listens","聴く"],["lives","住む"],["make","作る"],["makes","作る"],["meet","会う"],["meets","会う"],["need","必要だ"],["needs","必要だ"],["open","開ける"],["opens","開ける"],["paint","絵の具で描く"],["paints","絵の具で描く"],["pass","渡す"],["passes","渡す"],["practice","練習する"],["practices","練習する"],["puts","入れる"],["sees","見る"],["sell","売る"],["cakes","ケーキ"],["sells","売る"],["shut","閉める"],["shuts","閉める"],["sing","歌う"],["song","歌"],["sings","歌う"],["sits","座る"],["skate","スケートをする"],["skates","スケートをする"],["sleep","寝る"],["sleeps","寝る"],["speak","話す"],["speaks","話す"],["spell","つづる"],["name","名前"],["spells","つづる"],["stands","立つ"],["start","始める"],["playing","すること"],["starts","始める"],["stops","止まる"],["swims","泳ぐ"],["takes","撮る"],["talk","話す"],["talks","話す"],["teach","教える"],["teaches","教える"],["think","考える"],["about","について"],["thinks","考える"],["turn","曲がる"],["turns","曲がる"],["uses","使う"],["visit","訪ねる"],["visits","訪ねる"],["walk","歩く"],["walks","歩く"],["want","欲しい、望む"],["wants","欲しい"],["wash","洗う"],["washes","洗う"],["welcome","迎える"],["welcomes","迎える"],["work","働く"],["works","働く"],["write","書く"],["writes","書く"],["Be","である、いる"],["blue","青い"],["sports","スポーツ"],["animal","動物"],["What's","何ですか"],["favorite","一番好きな"],["which","どちらの、どちら"],["get","〜に着く・〜へ行く"],["How's","様子はどうですか"],["much","たくさんの量"],["tall","背が高い"],["hours","時間"],["after","のあとに"],["before","の前に"],["or","または"],["all","すべて"],["much","多い、たくさん（not muchで「あまり〜ない」）"],["little","少しの、小さい"],["lot","たくさん"],["over","上に"],["mine","私のもの"],["yours","あなたのもの"],["hers","彼女のもの"],["its","それの、その"],["our","私たちの"],["us","私たちを・私たちに・私たちと（withの後ろ）"],["ours","私たちのもの"],["their","彼らの、彼女らの"],["theirs","彼らのもの、彼女らのもの"],["together","一緒に"],["often","よく、しばしば"],["sometimes","ときどき"],["fast","速く、速い"],["slow","遅い、ゆっくりした"],["well","上手に、元気な"],["sure","もちろん、確かに"],["thank","感謝する"],["nice","よい"],["says","言う"],["me","私も、私を"],["welcome","歓迎する"],["over","向こうに"],["course","もちろんという言い方の一部"],["present","プレゼント"],["welcome","どういたしましてという言い方の一部"],["have","持つ、過ごす"],["see","会う"],["tomorrow","明日"],["dollar","ドル"],["to","持ち帰りという言い方の一部"],["telephone","電話"],["breakfast","朝食"],["flowerpot","植木鉢"],["vase","花瓶"],["faucet","水道の蛇口"],["sink","流し台"],["tap","水道の蛇口"],["coin","硬貨"],["pocket","ポケット"],["gift","贈り物"],["doll","人形"],["has","持っています"],["lesson","レッスン"],["swimmer","泳ぐ人"],["dramas","ドラマ（複数）"],["shows","番組（複数）"],["everyone","みんな"],["garbage","ごみ"],["trash","ごみ"],["can","缶"],["everybody","みんな"],["dream","夢"],["future","未来"],["dictionary","辞書"],["photo","写真"],["album","アルバム"],["clock","置き時計"],["alarm","目覚まし"],["during","の間に"],["vacation","休暇"],["life","生活"],["world","世界"],["king","王様"],["queen","女王"],["luck","運"],["memory","記憶"],["dollars","ドル"],["cent","セント"],["cents","セント"],["interested","興味がある"],["excited","わくわくしている"],["check","確認する、借りる"],["out","外に、借りるという言い方の一部"],["wake","目覚める"],["dressed","服を着た"],["fishing","釣り"],["hiking","ハイキング"],["jogging","ジョギング"],["then","それから"],["skating","スケート"],["skiing","スキー"],["straight","まっすぐに"],["movies","映画"],["headache","頭痛"],["rest","休憩"],["learn","学ぶ"],["late","遅れている"],["home","家"],["cookies","クッキー"],["paint","描く"],["games","ゲーム"],["video","テレビゲーム"],["say","言う"],["again","もう一度"],["Chinese","中国語"],["French","フランス語"],["stay","起きている、とどまる"],["history","歴史"],["shower","シャワー"],["phone","電話"],["dishes","皿"],["worry","心配する"],["Mr.","男の人の苗字の前に付ける言葉"],["Ms.","女の人の苗字の前に付ける言葉"],["delicious","おいしい"],["plate","お皿"],["fork","フォーク"],["sandwich","サンドイッチ"],["sandwiches","サンドイッチ"],["story","物語"],["smart","かしこい"],["catch","受け止める、つかむ"],["love","大好きである"],["loves","大好きです"],["goodbye","さようなら"],["bye","じゃあね"],["hear","聞こえる"],["checked","確認した"],["checks","確認します"],["checking","確認している"],["thanks","ありがとう"],["idea","考え"],["kilometers","キロメートル"],["meter","メートル"],["diary","日記"],["writes","書きます"],["picnic","ピクニック"],["cooking","料理している"],["raining","雨が降っている"],["rain","雨"],["sleeping","寝ている"],["calendar","カレンダー"],["young","若い"],["some","いくつかの"],["paper","紙"],["white","白い"],["sun","太陽"],["light","明かり"],["bright","明るい"],["Canadian","カナダ人の"],["Korean","韓国の"],["tells","話します"],["tell","話す"],["doghouse","犬小屋"],["made","作った"],["going","行っている"],["coming","帰っている・向かっている"],["ready","準備ができている"],["college","大学"],["pasta","パスタ"],["popular","人気がある"],["kite","凧（たこ）"],["arrive","着く"],["building","建物"],["leave","出る"],["oh","ああ"],["find","見つける"],["softball","ソフトボール"],["We're","私たちは～です"],["so","だから"],["hi","やあ"],["hello","こんにちは"],["centimeters","センチメートル"],["hard","難しい"],["jacket","上着"],["corn","とうもろこし"],["ask","聞く"],["lunch","昼ごはん"],["wrote","書いた"],["writing","書いている"],["opened","開けた"],["opening","開けている"],["candy","あめ"],["knife","ナイフ"],["thirsty","のどが渇いた"],["soda","ソーダ"],["bring","持ってくる"],["brings","持ってきます"],["gray","灰色の"],["lion","ライオン"],["dance","踊る"],["dancing","踊っている"],["comic","漫画"],["postcard","絵はがき"],["lady","女性"],["mail","郵便物"],["camp","キャンプ"],["camping","キャンプしている"],["heavy","重い"],["best","一番の"],["friend","友達"],["chocolate","チョコレート"],["ice","氷"],["cream","クリーム"],["Christmas","クリスマス"],["card","カード"],["concert","コンサート"],["really","本当に"],["look","～に見える"],["looks","～に見えます"],["soft","やわらかい"],["cheese","チーズ"],["yen","円"],["picks","摘みます"],["flowers","花たち"],["picking","摘んでいる"],["them","彼らを・それらを"],["climb","登る"],["climbing","登っている"],["give","あげる"],["gives","あげます"],["sitting","座っている"],["eating","食べている"],["drinking","飲んでいる"],["watching","見ている"],["using","使っている"],["wakes","起きます"],["off","消えて"],["why","なぜ"],["as","～として"],["wow","わあ"],["ticket","チケット"],["swam","泳いだ"],["watched","見た"],["locker","ロッカー"],["red","赤い"],["ones","前に出た複数名詞の代わり"],["chalk","チョーク"],["board","黒板"],["on","の上に"],["ground","地面"],["magazine","雑誌"],["magazines","雑誌"],["sang","歌った"],["singing","歌っている"],["Mrs.","結婚している女性の苗字の前に付ける言葉"],["quiet","静かな"],["bench","ベンチ"],["noon","正午"],["news","ニュース"],["around","～ごろに"],["teaching","教えている"],["popcorn","ポップコーン"],["calling","電話をかけている"],["buying","買っている"],["cleaning","掃除している"],["seeing","見ている"],["one","前に出た名詞の代わり"],["tomato","トマト"],["snow","雪"],["getting","起きているところ、準備している"],["only","だけ"],["CD","CD"],["having","食べている"],["among","～の間に囲まれて"],["toast","トースト"],["spoon","スプーン"],["gram","グラム"],["grams","グラム"],["just","ただ〜だけ"],["cutting","切っている"],["flying","飛んでいる"],["snowing","雪が降っている"],["jazz","ジャズ"],["eats","食べます"],["this","この"],["question","質問"],["asks","たずねる"],["shares","分け合う"],["talking","話している"],["standing","立っている"],["riding","乗っている"],["paints","描く"],["painting","描いている"],["scissors","はさみ"],["drawing","描いている"],["nothing","何もない"],["looking","見ている"],["frying pan","フライパン"],["holding","持っている"],["pie","パイ"],["likes","好きです"],["chopsticks","はし"],["basket","かご"],["robots","ロボット（複数）"],["robot","ロボット"],["closing","閉めている"],["big","大きい"],["hamster","ハムスター"],["towel","タオル"],["west","西"],["dessert","デザート"],["glasses","めがね"],["toy","おもちゃ"],["drives","運転する"],["later","あとで"],["coming","帰っているところ"],["lunchtime","昼ごはんの時間"],["soon","すぐに"],["taking","撮っている"],["lemons","レモン（複数）"],["lemon","レモン"],["speaking","話している"],["English","英語"],["rock","岩"],["writer","作家"],["artist","画家"],["penguin","ペンギン"],["kangaroo","カンガルー"],["brushing","磨いている"],["happy","うれしい"],["box","箱"],["kilograms","キログラム"],["that","あの"],["elevator","エレベーター"],["backpack","リュックサック"],["schoolbag","通学かばん"],["walking","歩いている"],["dog's","犬の"],["pancakes","パンケーキ（複数）"],["pancake","パンケーキ"],["listening","聞いている"],["radio","ラジオ"],["football","フットボール"],["score","得点"],["vanilla","バニラ"],["strawberry","いちご"],["jam","ジャム"],["gas","ガソリン"],["station","駅、署、スタンド"],["lots","たくさん"],["DVD","DVD"],["DVDs","DVD（複数）"],["vegetables","野菜（複数）"]]},{"key":"塊","label":"塊","items":[["on the desk","机の上に"],["in the bag","かばんの中に"],["This book","この本"],["This dog","この犬"],["every day","毎日"],["in the park","公園で"],["get up","起きる"],["at night","夜に"],["What time","何時"],["How many","いくつ"],["How old","何歳"],["go to school","学校へ行く"],["by bus","バスで"],["sit down","座る"],["stand up","立つ"],["last night","昨夜"],["came home","家に帰ってきた"],["in front of","前に"],["at school","学校で"],["come from","出身である"],["wait for","待つ"],["in May","5月に"],["tennis racket","テニスラケット"],["free time","自由時間"],["listen to","聴く"],["look at","見る"],["go to bed","寝る"],["elementary school","小学校"],["high school","高校"],["school club","学校の部活動"],["social studies","社会"],["homeroom teacher","担任の先生"],["good friends","仲のいい友達"],["math homework","算数の宿題"],["pencil case","筆箱"],["Japanese radish","大根"],["rice ball","おにぎり"],["curry and rice","カレーライス"],["soy sauce","しょうゆ"],["a cup of tea","紅茶1杯"],["a glass of water","水1杯"],["pet fish","ペットの魚"],["living room","居間"],["dining room","食堂"],["washing machine","洗濯機"],["city hall","市役所"],["post office","郵便局"],["bus stop","バス停"],["movie theater","映画館"],["department store","デパート"],["shopping mall","ショッピングモール"],["by car","車で"],["on foot","歩いて"],["by subway","地下鉄で"],["by plane","飛行機で"],["by bicycle","自転車で"],["by train","電車で"],["by ship","船で"],["by taxi","タクシーで"],["by bike","自転車で"],["New Zealand","ニュージーランド"],["table tennis","卓球"],["basketball player","バスケットボール選手"],["police officer","警官"],["office worker","会社員"],["school trip","修学旅行"],["field trip","遠足"],["school festival","文化祭"],["entrance ceremony","入学式"],["farewell party","送別会"],["years old","歳"],["on Mondays","毎週月曜日に"],["on Tuesdays","毎週火曜日に"],["on Wednesdays","毎週水曜日に"],["on Thursdays","毎週木曜日に"],["on Fridays","毎週金曜日に"],["on Saturdays","毎週土曜日に"],["on Sundays","毎週日曜日に"],["every weekend","毎週末"],["in the morning","朝に"],["in the afternoon","午後に"],["in the evening","晩に"],["at midnight","真夜中に"],["every morning","毎朝"],["excuse me","すみません"],["talk with","～と話す"],["what color","何色"],["what sports","何のスポーツ"],["what food","何の食べ物"],["what drink","何の飲み物"],["what animal","何の動物"],["what subject","何の科目"],["what day","何曜日"],["what day of the week","何曜日"],["what's the date today","今日の日付は何ですか"],["what's your favorite color","あなたの一番好きな色は何ですか"],["what's your name","あなたの名前は何ですか"],["how do you go to","どうやって行きますか"],["How do you get to","どうやって行きますか"],["how are you","元気ですか"],["how's your","あなたの家族の様子はどうですか"],["how much","いくら、どのくらいの量"],["how about","はどうですか"],["how tall","どのくらい背が高い"],["how long","どのくらい長い"],["after school","放課後"],["a little","少しの"],["a lot of","たくさんの"],["over there","あそこに"],["there is","あります、います"],["there are","あります、います"],["very well","とても上手に"],["very much","とても、ほんとうに"],["Good morning","おはようございます"],["I'm fine","元気です"],["Nice to meet you","はじめまして"],["Me too","私も"],["I'm from Japan","日本出身です"],["Welcome to our school","私たちの学校へようこそ"],["He's from America","彼はアメリカ出身です"],["She's from America","彼女はアメリカ出身です"],["Over there","あそこです"],["Here it is","ここにあります"],["Of course","もちろん"],["All right","いいですよ"],["Thank you for the present","プレゼントをありがとう"],["You're welcome","どういたしまして"],["Here you are","はい、どうぞ"],["It's for you","これはあなたへのものです"],["Have a nice day","よい一日を"],["You too","あなたも"],["Good job","よくできました"],["It's mine","私のです"],["Have a good weekend","よい週末を"],["Good night","おやすみなさい"],["See you","またね"],["It's time for lunch","昼食の時間です"],["eat lunch","昼食を食べる"],["May I help you","いらっしゃいませ"],["For here","ここで食べる"],["to go","持ち帰り"],["Pass me the salt","塩を取ってください"],["eat breakfast","朝食を食べる"],["have breakfast","朝食を食べる"],["have lunch","昼食を食べる"],["eat dinner","夕食を食べる"],["have dinner","夕食を食べる"],["piano lesson","ピアノのレッスン"],["trash can","ごみ箱"],["photo album","写真アルバム"],["alarm clock","目覚まし時計"],["have fun","楽しむ"],["during our vacation","休暇の間に"],["Good luck","がんばってね、幸運を"],["am interested in","興味がある"],["am excited","わくわくしている"],["get excited","わくわくする"],["by the door","ドアの近くに"],["call him John","彼をJohnと呼ぶ"],["check out","図書館で借りる"],["close the door","ドアを閉める"],["open the window","窓を開ける"],["come here","ここに来る"],["come in","入って来る"],["come home","家に帰る"],["go home","家に帰る"],["Let's go to the park","公園へ行きましょう"],["come to Japan","日本に来る"],["get to school","学校に着く"],["do my homework","宿題をする"],["from school to the station","学校から駅まで"],["go back to school","学校に戻る"],["wake up","目覚める"],["get dressed","着替える"],["go fishing","釣りに行く"],["go hiking","ハイキングに行く"],["go jogging","ジョギングに行く"],["go shopping","買い物に行く"],["go skating","スケートに行く"],["go skiing","スキーに行く"],["go swimming","泳ぎに行く"],["go straight","まっすぐ行く"],["go to the library","図書館へ行く"],["go to the movies","映画館へ行く"],["have a headache","頭痛がする"],["take a rest","休憩する"],["help Emma with her homework","Emmaの宿題を手伝う"],["learn about Japan","日本について学ぶ"],["late for school","学校に遅れる"],["learn a lot from her","彼女からたくさん学ぶ"],["live in Japan","日本に住む"],["listen to music","音楽を聞く"],["make cookies","クッキーを作る"],["paint a picture","絵を描く"],["watch TV","テレビを見る"],["on TV","テレビで"],["play badminton","バドミントンをする"],["play baseball","野球をする"],["play basketball","バスケットボールをする"],["play volleyball","バレーボールをする"],["play computer games","コンピューターゲームをする"],["play video games","テレビゲームをする"],["play soccer","サッカーをする"],["play tennis","テニスをする"],["play the guitar","ギターを弾く"],["play the piano","ピアノを弾く"],["read a book","本を読む"],["read a newspaper","新聞を読む"],["say that again","もう一度言う"],["speak English","英語を話す"],["sing a song","歌を歌う"],["speak Japanese","日本語を話す"],["speak Chinese","中国語を話す"],["speak French","フランス語を話す"],["stay up late","遅くまで起きている"],["study English","英語を勉強する"],["study history","歴史を勉強する"],["study math","算数を勉強する"],["study Japanese","国語を勉強する"],["study music","音楽を勉強する"],["study science","理科を勉強する"],["study social studies","社会を勉強する"],["take a picture","写真を撮る"],["take a shower","シャワーを浴びる"],["use a computer","コンピューターを使う"],["talk on the phone","電話で話す"],["walk to school","学校へ歩いて行く"],["wash the dishes","皿を洗う"],["worry about the test","テストについて心配する"],["write a letter","手紙を書く"],["write down the number","数を書く"],["Mr. Brown","Brownさん"],["Mr. Johnson","Johnsonさん"],["Ms. Peterson","Petersonさん"],["Ms. Carter","Carterさん"],["Mr. Ford","Fordさん"],["Ms. Kent","Kentさん"],["going to school","学校へ行っている"],["coming home","家に帰ってきている"],["college student","大学生"],["want some pizza","ピザがほしい"],["ready for","の準備ができている"],["Mr. Marley","Marleyさん"],["Ms. Smith","Smithさん"],["Mr. Harris","Harrisさん"],["comic book","漫画の本"],["best friend","一番の友達"],["ice cream","アイスクリーム"],["Christmas card","クリスマスカード"],["look happy","うれしそうに見える"],["looks tired","疲れているように見える"],["wakes up","起きます"],["turn off","消す"],["turns off","消します"],["Mr. Watson","Watsonさん（男の人）"],["Ms. Watson","Watsonさん（女の人）"],["Mrs. Rogers","Rogersさん"],["Mrs. Spencer","Spencerさん"],["Mrs. Jones","Jonesさん"],["Mrs. Conlin","Conlinさん"],["around seven","7時ごろに"],["around six","6時ごろに"],["getting up","起きているところ"],["getting ready","準備をしている"],["Mt. Fuji","富士山"],["having lunch","昼ごはんを食べている"],["Mr. Wilson","Wilsonさん（男の人）"],["Ms. Wilson","Wilsonさん（女の人）"],["It is snowing","雪が降っている"],["Mr. Edwards","Edwardsさん（男の人）"],["Ms. Edwards","Edwardsさん（女の人）"],["frying pan","フライパン"],["United States","アメリカ"],["Mr. Taylor","Taylorさん"],["Ms. Taylor","Taylorさん"],["See you later","またあとでね"],["See you soon","またすぐね"],["Mr. Morris","Morrisさん"],["Ms. Morris","Morrisさん"],["Mr. Roberts","Robertsさん"],["Ms. Roberts","Robertsさん"],["Mrs. Nelson","Nelsonさん"],["Mr. Evans","Evansさん"],["Ms. Clark","Clarkさん"],["football game","フットボールの試合"],["vanilla ice cream","バニラのアイスクリーム"],["Mr. Andrews","Andrewsさん"],["Ms. Andrews","Andrewsさん"],["strawberry jam","いちごジャム"],["gas station","ガソリンスタンド"],["police station","警察署"],["lots of","たくさんの"]]}]};
+
+      var LS_CHECKS = "eiken5-redsheet-v1:checks:";
+      var LS_SHEET = "eiken5-redsheet-v1:sheet";
+      var LS_CAT = "eiken5-redsheet-v1:cat";
+      var LS_BLOCKS = "eiken5-redsheet-v1:blocks";
+      var BLOCK_SIZE = 1000;
+
+      function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+      var cats = DATA.categories;
+      var checkedSets = cats.map(function (c) {
+        var raw = lsGet(LS_CHECKS + c.key);
+        var set = new Set();
+        if (raw) {
+          try {
+            JSON.parse(raw).forEach(function (i) {
+              if (Number.isInteger(i) && i >= 0 && i < c.items.length) set.add(i);
+            });
+          } catch (e) {}
+        }
+        return set;
+      });
+
+      var catIdx = 0;
+      var savedCat = lsGet(LS_CAT);
+      cats.forEach(function (c, i) { if (c.key === savedCat) catIdx = i; });
+
+      function blockCount(c) { return Math.ceil(c.items.length / BLOCK_SIZE); }
+      var blockByCat = {};
+      (function loadBlocks() {
+        var raw = lsGet(LS_BLOCKS);
+        if (!raw) return;
+        try {
+          var obj = JSON.parse(raw);
+          cats.forEach(function (c) {
+            var b = obj[c.key];
+            if (Number.isInteger(b) && b >= 0 && b < blockCount(c)) blockByCat[c.key] = b;
+          });
+        } catch (e) {}
+      })();
+      function blockIdx() { return blockByCat[cat().key] || 0; }
+      function blockStart() { return blockIdx() * BLOCK_SIZE; }
+      function blockEnd() { return Math.min(blockStart() + BLOCK_SIZE, cat().items.length); }
+      function blockRangeLabel() { return (blockStart() + 1) + "〜" + blockEnd(); }
+      function saveBlocks() { lsSet(LS_BLOCKS, JSON.stringify(blockByCat)); }
+
+      var mode = "all"; // all | checked | unchecked
+      var display = []; // item indices currently shown (snapshot when filtered)
+      var renderedRows = [];
+      var renderToken = 0;
+      var hiddenRows = new Set();
+
+      var sheet = { on: false, top: 220, height: 162 };
+      var sheetTopFrac = 0.36;
+      (function loadSheet() {
+        var raw = lsGet(LS_SHEET);
+        if (!raw) return;
+        try {
+          var s = JSON.parse(raw);
+          if (typeof s.height === "number") sheet.height = Math.min(900, Math.max(64, s.height));
+          if (typeof s.topFrac === "number") sheetTopFrac = Math.min(0.95, Math.max(0, s.topFrac));
+        } catch (e) {}
+      })();
+
+      var tabsEl = document.getElementById("tabs");
+      var blockSelect = document.getElementById("blockSelect");
+      var countsEl = document.getElementById("counts");
+      var statusEl = document.getElementById("status");
+      var keepCheckedBtn = document.getElementById("keepChecked");
+      var keepUncheckedBtn = document.getElementById("keepUnchecked");
+      var showAllBtn = document.getElementById("showAll");
+      var clearArea = document.getElementById("clearArea");
+      var sheetToggle = document.getElementById("sheetToggle");
+      var listWrap = document.getElementById("listWrap");
+      var scroller = document.getElementById("scroller");
+      var content = document.getElementById("content");
+      var sheetEl = document.getElementById("sheet");
+      var handleEl = document.getElementById("handle");
+      var resizeEl = document.getElementById("resize");
+
+      function fmt(n) { return n.toLocaleString("ja-JP"); }
+      function esc(s) {
+        return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+      }
+      function cat() { return cats[catIdx]; }
+      function checks() { return checkedSets[catIdx]; }
+
+      /* ---------- tabs ---------- */
+      cats.forEach(function (c, i) {
+        var b = document.createElement("button");
+        b.className = "tab";
+        b.innerHTML = esc(c.label) + '<span class="n">' + fmt(c.items.length) + "</span>";
+        b.addEventListener("click", function () {
+          if (i === catIdx) return;
+          catIdx = i;
+          lsSet(LS_CAT, c.key);
+          mode = "all";
+          setSheet(false);
+          refreshTabs();
+          refreshBlocks();
+          renderClearArea(false);
+          render();
+        });
+        tabsEl.appendChild(b);
+      });
+      function refreshTabs() {
+        Array.prototype.forEach.call(tabsEl.children, function (b, i) {
+          b.classList.toggle("active", i === catIdx);
+        });
+      }
+
+      /* ---------- block pulldown (1000 per block) ---------- */
+      function refreshBlocks() {
+        var total = cat().items.length;
+        var html = "";
+        for (var b = 0; b < blockCount(cat()); b++) {
+          var from = b * BLOCK_SIZE + 1;
+          var to = Math.min((b + 1) * BLOCK_SIZE, total);
+          html += '<option value="' + b + '">' + from + "〜" + to + "</option>";
+        }
+        blockSelect.innerHTML = html;
+        blockSelect.value = String(blockIdx());
+      }
+      blockSelect.addEventListener("change", function () {
+        blockByCat[cat().key] = Number(blockSelect.value);
+        saveBlocks();
+        mode = "all";
+        setSheet(false);
+        renderClearArea(false);
+        render();
+      });
+
+      /* ---------- counts / buttons ---------- */
+      function blockCheckedCount() {
+        var n = 0;
+        for (var i = blockStart(); i < blockEnd(); i++) {
+          if (checks().has(i)) n++;
+        }
+        return n;
+      }
+      function refreshCounts() {
+        var total = blockEnd() - blockStart();
+        var nChecked = blockCheckedCount();
+        var nUnchecked = total - nChecked;
+        countsEl.innerHTML =
+          "表示中 <b>" + fmt(display.length) + "</b> 件　" +
+          "チェック済み <b>" + fmt(nChecked) + "</b> 件　" +
+          "未チェック <b>" + fmt(nUnchecked) + "</b> 件";
+        keepCheckedBtn.disabled = nChecked === 0;
+        keepUncheckedBtn.disabled = nUnchecked === 0;
+        showAllBtn.disabled = mode === "all";
+        var clearBtn = document.getElementById("clearChecks");
+        if (clearBtn) clearBtn.disabled = nChecked === 0;
+        if (mode === "checked") {
+          statusEl.innerHTML = "<b>チェックしたものだけ</b>表示中";
+        } else if (mode === "unchecked") {
+          statusEl.innerHTML = "<b>チェックしていないものだけ</b>表示中";
+        } else {
+          statusEl.textContent = "";
+        }
+      }
+
+      var saveTimer = null;
+      function saveChecks() {
+        var key = LS_CHECKS + cat().key;
+        var arr = Array.from(checks());
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(function () { lsSet(key, JSON.stringify(arr)); }, 150);
+      }
+
+      /* ---------- rendering (chunked, whole list) ---------- */
+      function computeDisplay() {
+        display = [];
+        if (mode === "all") {
+          for (var i = blockStart(); i < blockEnd(); i++) display.push(i);
+        } else {
+          var want = mode === "checked";
+          for (var j = blockStart(); j < blockEnd(); j++) {
+            if (checks().has(j) === want) display.push(j);
+          }
+        }
+      }
+
+      function rowHtml(itemIdx) {
+        var it = cat().items[itemIdx];
+        var on = checks().has(itemIdx);
+        return '<label class="row' + (on ? " checked" : "") + '">' +
+          '<span class="no">' + fmt(itemIdx + 1) + "</span>" +
+          '<input type="checkbox" data-i="' + itemIdx + '"' + (on ? " checked" : "") +
+          ' aria-label="' + esc(it[0]) + '">' +
+          '<span class="en">' + esc(it[0]) + "</span>" +
+          '<span class="ja">' + esc(it[1]) + "</span></label>";
+      }
+
+      function render() {
+        computeDisplay();
+        var token = ++renderToken;
+        hiddenRows.clear();
+        renderedRows = [];
+        content.innerHTML = "";
+        scroller.scrollTop = 0;
+        refreshCounts();
+        if (display.length === 0) {
+          content.innerHTML = '<div class="empty">表示するものがありません。<br>「全部戻す」で一覧に戻れます。</div>';
+          return;
+        }
+        var pos = 0;
+        var CHUNK = 500;
+        function step() {
+          if (token !== renderToken) return;
+          var end = Math.min(display.length, pos + CHUNK);
+          var html = "";
+          for (var k = pos; k < end; k++) html += rowHtml(display[k]);
+          var before = content.children.length;
+          content.insertAdjacentHTML("beforeend", html);
+          for (var m = before; m < content.children.length; m++) {
+            renderedRows.push(content.children[m]);
+          }
+          pos = end;
+          updateHidden();
+          if (pos < display.length) {
+            if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 120 });
+            else setTimeout(step, 0);
+          }
+        }
+        step();
+      }
+
+      /* ---------- checkbox handling ---------- */
+      content.addEventListener("change", function (e) {
+        var t = e.target;
+        if (!t.matches('input[type="checkbox"]')) return;
+        var i = Number(t.getAttribute("data-i"));
+        if (t.checked) checks().add(i); else checks().delete(i);
+        var row = t.closest(".row");
+        if (row) row.classList.toggle("checked", t.checked);
+        saveChecks();
+        refreshCounts();
+      });
+      // While the sheet is on (studying), row clicks must not toggle checks;
+      // only the checkbox itself works.
+      content.addEventListener("click", function (e) {
+        if (sheet.on && !e.target.matches('input[type="checkbox"]')) {
+          e.preventDefault();
+        }
+      });
+
+      /* ---------- filter buttons ---------- */
+      keepCheckedBtn.addEventListener("click", function () {
+        mode = "checked";
+        render();
+        setSheet(true);
+      });
+      keepUncheckedBtn.addEventListener("click", function () {
+        mode = "unchecked";
+        render();
+        setSheet(true);
+      });
+      showAllBtn.addEventListener("click", function () {
+        mode = "all";
+        render();
+        setSheet(false);
+      });
+
+      /* ---------- clear checks (inline confirm) ---------- */
+      function renderClearArea(confirming) {
+        if (!confirming) {
+          clearArea.innerHTML = '<button class="act plain" id="clearChecks">この範囲のチェックを全部外す</button>';
+          document.getElementById("clearChecks").addEventListener("click", function () {
+            if (blockCheckedCount() === 0) return;
+            renderClearArea(true);
+          });
+        } else {
+          clearArea.innerHTML =
+            '<span class="status">「' + esc(cat().label) + " " + blockRangeLabel() +
+            '」のチェック ' + fmt(blockCheckedCount()) +
+            ' 件を全部外しますか？</span> ' +
+            '<button class="act danger" id="clearYes">はい、外す</button> ' +
+            '<button class="act plain" id="clearNo">やめる</button>';
+          document.getElementById("clearYes").addEventListener("click", function () {
+            for (var i = blockStart(); i < blockEnd(); i++) checks().delete(i);
+            saveChecks();
+            renderClearArea(false);
+            render();
+          });
+          document.getElementById("clearNo").addEventListener("click", function () {
+            renderClearArea(false);
+          });
+        }
+      }
+      renderClearArea(false);
+
+      /* ---------- red sheet ---------- */
+      function wrapH() { return listWrap.clientHeight; }
+      function clampSheet() {
+        var h = wrapH();
+        sheet.height = Math.max(64, Math.min(sheet.height, Math.max(64, h * 0.85)));
+        sheet.top = Math.max(0, Math.min(sheet.top, Math.max(0, h - sheet.height)));
+      }
+      function applySheet() {
+        clampSheet();
+        sheetEl.style.top = sheet.top + "px";
+        sheetEl.style.height = sheet.height + "px";
+        sheetEl.classList.toggle("on", sheet.on);
+        sheetToggle.textContent = sheet.on ? "赤シート ON" : "赤シート OFF";
+        sheetToggle.classList.toggle("on", sheet.on);
+        sheetToggle.setAttribute("aria-pressed", sheet.on ? "true" : "false");
+        updateHidden();
+      }
+      function setSheet(on) {
+        sheet.on = on;
+        applySheet();
+      }
+      function saveSheet() {
+        var h = wrapH();
+        lsSet(LS_SHEET, JSON.stringify({
+          height: Math.round(sheet.height),
+          topFrac: h > 0 ? sheet.top / h : sheetTopFrac
+        }));
+      }
+      sheetToggle.addEventListener("click", function () { setSheet(!sheet.on); });
+
+      var hideQueued = false;
+      function queueUpdateHidden() {
+        if (hideQueued) return;
+        hideQueued = true;
+        requestAnimationFrame(function () {
+          hideQueued = false;
+          updateHidden();
+        });
+      }
+      function updateHidden() {
+        if (!sheet.on) {
+          if (hiddenRows.size) {
+            hiddenRows.forEach(function (r) { r.classList.remove("hide-ja"); });
+            hiddenRows.clear();
+          }
+          return;
+        }
+        var bandTop = scroller.scrollTop + sheet.top;
+        var bandBottom = bandTop + sheet.height;
+        var rows = renderedRows;
+        // binary search: first row whose bottom edge is below bandTop
+        var lo = 0, hi = rows.length;
+        while (lo < hi) {
+          var mid = (lo + hi) >> 1;
+          var r = rows[mid];
+          if (r.offsetTop + r.offsetHeight <= bandTop) lo = mid + 1;
+          else hi = mid;
+        }
+        var next = new Set();
+        for (var i = lo; i < rows.length; i++) {
+          var row = rows[i];
+          if (row.offsetTop >= bandBottom) break;
+          next.add(row);
+        }
+        hiddenRows.forEach(function (r) {
+          if (!next.has(r)) r.classList.remove("hide-ja");
+        });
+        next.forEach(function (r) {
+          if (!hiddenRows.has(r)) r.classList.add("hide-ja");
+        });
+        hiddenRows = next;
+      }
+      scroller.addEventListener("scroll", queueUpdateHidden, { passive: true });
+
+      /* drag to move (handle only) */
+      var drag = null;
+      handleEl.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        handleEl.setPointerCapture(e.pointerId);
+        drag = { kind: "move", startY: e.clientY, startTop: sheet.top };
+      });
+      handleEl.addEventListener("pointermove", function (e) {
+        if (!drag || drag.kind !== "move") return;
+        sheet.top = drag.startTop + (e.clientY - drag.startY);
+        applySheet();
+      });
+      function endDrag() {
+        if (!drag) return;
+        drag = null;
+        saveSheet();
+      }
+      handleEl.addEventListener("pointerup", endDrag);
+      handleEl.addEventListener("pointercancel", endDrag);
+      handleEl.addEventListener("keydown", function (e) {
+        var step = e.shiftKey ? 48 : 12;
+        if (e.key === "ArrowUp") { sheet.top -= step; }
+        else if (e.key === "ArrowDown") { sheet.top += step; }
+        else return;
+        e.preventDefault();
+        if (!sheet.on) setSheet(true); else applySheet();
+        saveSheet();
+      });
+
+      /* drag bottom edge to resize */
+      resizeEl.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        resizeEl.setPointerCapture(e.pointerId);
+        drag = { kind: "resize", startY: e.clientY, startH: sheet.height };
+      });
+      resizeEl.addEventListener("pointermove", function (e) {
+        if (!drag || drag.kind !== "resize") return;
+        sheet.height = drag.startH + (e.clientY - drag.startY);
+        applySheet();
+      });
+      resizeEl.addEventListener("pointerup", endDrag);
+      resizeEl.addEventListener("pointercancel", endDrag);
+
+      window.addEventListener("resize", function () { applySheet(); });
+
+      /* ---------- init ---------- */
+      refreshTabs();
+      refreshBlocks();
+      sheet.top = Math.round(wrapH() * sheetTopFrac);
+      render();
+      applySheet();
+    </script>
+  <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('sw.js').catch(function () {});
+        });
+      }
+    </script>
+  </body>
+</html>
