@@ -278,7 +278,7 @@
         </span>
         <div class="spacer"></div>
         <span class="status" id="status"></span>
-        <span class="note">個人学習用 ver3</span>
+        <span class="note">個人学習用 ver4</span>
       </div>
     </header>
 
@@ -636,8 +636,8 @@
           }
           return;
         }
-        var bandTop = scroller.scrollTop + sheet.top;
-        var bandBottom = bandTop + sheet.height;
+        var bandTop = scroller.scrollTop + sheet.top + 2;
+        var bandBottom = scroller.scrollTop + sheet.top + sheet.height - 2;
         var rows = renderedRows;
         // binary search: first row whose bottom edge is below bandTop
         var lo = 0, hi = rows.length;
@@ -682,15 +682,6 @@
       }
       handleEl.addEventListener("pointerup", endDrag);
       handleEl.addEventListener("pointercancel", endDrag);
-      handleEl.addEventListener("keydown", function (e) {
-        var step = e.shiftKey ? 48 : 12;
-        if (e.key === "ArrowUp") { sheet.top -= step; }
-        else if (e.key === "ArrowDown") { sheet.top += step; }
-        else return;
-        e.preventDefault();
-        if (!sheet.on) setSheet(true); else applySheet();
-        saveSheet();
-      });
 
       /* drag bottom edge to resize */
       resizeEl.addEventListener("pointerdown", function (e) {
@@ -707,6 +698,40 @@
       resizeEl.addEventListener("pointercancel", endDrag);
 
       window.addEventListener("resize", function () { applySheet(); });
+
+
+      // Arrow keys: move one word down/up (sheet fixed, list scrolls)
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        var t = e.target;
+        var tag = t && t.tagName;
+        if (tag === "SELECT" || tag === "TEXTAREA" ||
+            (tag === "INPUT" && t.type !== "checkbox") ||
+            (t && t.isContentEditable)) return;
+        if (renderedRows.length === 0) return;
+        e.preventDefault();
+        if (!sheet.on) setSheet(true);
+        updateHidden();
+        var bandTop = scroller.scrollTop + sheet.top + 2;
+        var bandBottom = scroller.scrollTop + sheet.top + sheet.height - 2;
+        var cur = null;
+        for (var i = 0; i < renderedRows.length; i++) {
+          var r = renderedRows[i];
+          if (r.offsetTop + r.offsetHeight <= bandTop) continue;
+          if (r.offsetTop >= bandBottom) break;
+          cur = r; break;
+        }
+        var idx = cur ? renderedRows.indexOf(cur) : 0;
+        idx += e.key === "ArrowDown" ? 1 : -1;
+        idx = Math.max(0, Math.min(renderedRows.length - 1, idx));
+        var row = renderedRows[idx];
+        scroller.scrollTop = row.offsetTop - sheet.top;
+        if (Math.abs((row.offsetTop - scroller.scrollTop) - sheet.top) > 0.5) {
+          sheet.top = row.offsetTop - scroller.scrollTop;
+        }
+        applySheet();
+        saveSheet();
+      });
 
       /* ---------- init ---------- */
       refreshTabs();
