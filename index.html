@@ -140,6 +140,8 @@
       .status { font-size: 13.5px; color: var(--sub); }
       .status b { color: var(--green-deep); }
       .note { font-size: 12px; color: var(--sub); }
+      #speakTop { min-width: 232px; }
+      #speakNote { display: inline-block; min-width: 170px; min-height: 1em; }
 
       /* ---------- list ---------- */
       .list-wrap { flex: 1; position: relative; min-height: 0; }
@@ -179,6 +181,8 @@
         transition: opacity 0.12s linear;
       }
       .row.hide-ja .ja { opacity: 0; }
+      .row.speaking { background: var(--green-tint); box-shadow: inset 4px 0 0 var(--green); }
+      .row.speaking .en { color: var(--green-deep); }
       .empty {
         padding: 48px 20px;
         text-align: center;
@@ -255,10 +259,65 @@
         .act { padding: 6px 10px; font-size: 13.5px; }
         .handle { right: 8px; }
       }
+
+      .mobile-bar { display: none; }
+      .settings-panel { display: contents; }
+      .move-btns { display: none; }
+      .row.hide-ja.peek .ja { opacity: 1; }
+      @media (max-width: 640px) {
+        .toolbar { padding: 6px 10px; position: relative; z-index: 20; }
+        .mobile-bar { display: flex; align-items: center; gap: 8px; }
+        .mobile-settings {
+          flex: 1; min-height: 36px; text-align: left;
+          padding: 5px 12px; border-radius: 999px;
+          border: 1.5px solid var(--btn-line); background: var(--btn);
+          color: var(--ink); font-size: 14.5px; font-weight: 700;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .mobile-settings .gear { color: var(--green-deep); font-size: 16px; margin-right: 4px; }
+        #sheetToggleM { min-height: 36px; padding: 5px 12px; font-size: 14px; }
+        .settings-panel { display: none; }
+        body.settings-open .settings-panel {
+          display: flex; flex-direction: column; gap: 8px;
+          position: absolute; top: 100%; left: 0; right: 0;
+          background: var(--bar); border-bottom: 1px solid var(--line);
+          padding: 10px; box-shadow: 0 8px 20px var(--shadow);
+          max-height: 82dvh; overflow-y: auto;
+        }
+        #speakTop { min-width: 0; }
+        #speakNote { min-width: 0; }
+        .row {
+          grid-template-columns: 30px 1fr;
+          grid-template-areas: "cb en" "no ja";
+          column-gap: 8px; row-gap: 1px;
+          min-height: 0; padding: 6px 48px 6px 8px;
+          align-items: center;
+        }
+        .row input[type="checkbox"] { grid-area: cb; width: 20px; height: 20px; }
+        .no { grid-area: no; font-size: 11px; text-align: center; }
+        .en { grid-area: en; font-size: 16px; }
+        .ja { grid-area: ja; font-size: 13.5px; line-height: 1.4; }
+        .handle { right: 6px; width: 36px; padding: 14px 0; font-size: 13px; }
+        .move-btns {
+          display: flex; flex-direction: column; gap: 8px;
+          position: absolute; right: 10px; bottom: 14px; z-index: 6;
+        }
+        .move-btns button {
+          width: 48px; height: 48px; border-radius: 50%;
+          border: 1.5px solid var(--green); background: var(--btn);
+          color: var(--green-deep); font-size: 18px; font-weight: 700;
+          box-shadow: 0 2px 8px var(--shadow);
+        }
+      }
     </style>
   </head>
   <body>
     <header class="toolbar">
+      <div class="mobile-bar">
+        <button class="mobile-settings" id="mobileSettings" aria-expanded="false"><span class="gear">⚙</span><span id="mobileLabel"></span> ▾</button>
+        <button class="sheet-toggle" id="sheetToggleM" aria-pressed="true">赤シート ON</button>
+      </div>
+      <div class="settings-panel" id="settingsPanel">
       <div class="trow">
         <nav class="tabs" id="tabs" aria-label="カテゴリ"></nav>
         <div class="block-wrap">
@@ -266,7 +325,10 @@
           <select class="block-select" id="blockSelect" aria-label="範囲（50個ずつ）"></select>
         </div>
         <div class="spacer"></div>
-        <button class="sheet-toggle" id="sheetToggle" aria-pressed="false">赤シート OFF</button>
+        <button class="sheet-toggle" id="sheetToggle" aria-pressed="true">赤シート ON</button>
+        <button class="act" id="speakTop" title="赤シートで隠れている一番上の語を2回読み上げます（スペースキーでも可）">🔊 一番上の語を読み上げ</button>
+        <button class="act plain" id="linkToggle" title="ONにすると、シートを離したとき・スクロールが止まったときに一番上の語を自動で読み上げます">連動 OFF</button>
+        <span class="note" id="speakNote"></span>
       </div>
       <div class="trow">
         <span class="counts" id="counts"></span>
@@ -278,7 +340,8 @@
         </span>
         <div class="spacer"></div>
         <span class="status" id="status"></span>
-        <span class="note">個人学習用 ver4</span>
+        <span class="note">個人学習用 ver5</span>
+      </div>
       </div>
     </header>
 
@@ -289,6 +352,10 @@
       <div class="sheet" id="sheet">
         <div class="handle" id="handle" tabindex="0" role="slider" aria-label="シートを動かす（上下キーでも動きます）">シートを動かす</div>
         <div class="resize" id="resize" aria-hidden="true"></div>
+      </div>
+      <div class="move-btns">
+        <button id="moveUp" aria-label="1語上へ">▲</button>
+        <button id="moveDown" aria-label="1語下へ">▼</button>
       </div>
     </div>
 
@@ -348,7 +415,7 @@
       var renderToken = 0;
       var hiddenRows = new Set();
 
-      var sheet = { on: false, top: 220, height: 162 };
+      var sheet = { on: true, top: 220, height: 162 };
       var sheetTopFrac = 0.36;
       (function loadSheet() {
         var raw = lsGet(LS_SHEET);
@@ -369,6 +436,26 @@
       var showAllBtn = document.getElementById("showAll");
       var clearArea = document.getElementById("clearArea");
       var sheetToggle = document.getElementById("sheetToggle");
+      var speakBtn = document.getElementById("speakTop");
+      var speakNote = document.getElementById("speakNote");
+      var linkToggle = document.getElementById("linkToggle");
+      var linkOn = lsGet("eiken5-redsheet-v1:link") === "1";
+      var lastLinkedKey = "";
+      var lastSpokenKey = "";
+      var sheetToggleM = document.getElementById("sheetToggleM");
+      var mobileSettingsBtn = document.getElementById("mobileSettings");
+      var mobileLabel = document.getElementById("mobileLabel");
+      function closeSettings() {
+        document.body.classList.remove("settings-open");
+        mobileSettingsBtn.setAttribute("aria-expanded", "false");
+      }
+      mobileSettingsBtn.addEventListener("click", function () {
+        var open = document.body.classList.toggle("settings-open");
+        mobileSettingsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      function updateMobileLabel() {
+        mobileLabel.textContent = cat().label + " " + blockRangeLabel();
+      }
       var listWrap = document.getElementById("listWrap");
       var scroller = document.getElementById("scroller");
       var content = document.getElementById("content");
@@ -394,11 +481,13 @@
           catIdx = i;
           lsSet(LS_CAT, c.key);
           mode = "all";
-          setSheet(false);
+          setSheet(true);
+          closeSettings();
           refreshTabs();
           refreshBlocks();
           renderClearArea(false);
           render();
+          updateSpeakBtn();
         });
         tabsEl.appendChild(b);
       });
@@ -424,7 +513,8 @@
         blockByCat[cat().key] = Number(blockSelect.value);
         saveBlocks();
         mode = "all";
-        setSheet(false);
+        setSheet(true);
+        closeSettings();
         renderClearArea(false);
         render();
       });
@@ -604,6 +694,11 @@
         sheetToggle.textContent = sheet.on ? "赤シート ON" : "赤シート OFF";
         sheetToggle.classList.toggle("on", sheet.on);
         sheetToggle.setAttribute("aria-pressed", sheet.on ? "true" : "false");
+        updateSpeakBtn();
+        sheetToggleM.textContent = sheet.on ? "赤シート ON" : "赤シート OFF";
+        sheetToggleM.classList.toggle("on", sheet.on);
+        sheetToggleM.setAttribute("aria-pressed", sheet.on ? "true" : "false");
+        updateMobileLabel();
         updateHidden();
       }
       function setSheet(on) {
@@ -618,6 +713,7 @@
         }));
       }
       sheetToggle.addEventListener("click", function () { setSheet(!sheet.on); });
+      sheetToggleM.addEventListener("click", function () { setSheet(!sheet.on); });
 
       var hideQueued = false;
       function queueUpdateHidden() {
@@ -662,6 +758,12 @@
         hiddenRows = next;
       }
       scroller.addEventListener("scroll", queueUpdateHidden, { passive: true });
+      var scrollSpeakTimer = null;
+      scroller.addEventListener("scroll", function () {
+        if (!linkOn) return;
+        clearTimeout(scrollSpeakTimer);
+        scrollSpeakTimer = setTimeout(maybeSpeakLinked, 400);
+      }, { passive: true });
 
       /* drag to move (handle only) */
       var drag = null;
@@ -677,8 +779,10 @@
       });
       function endDrag() {
         if (!drag) return;
+        var kind = drag.kind;
         drag = null;
         saveSheet();
+        if (kind === "move") maybeSpeakLinked();
       }
       handleEl.addEventListener("pointerup", endDrag);
       handleEl.addEventListener("pointercancel", endDrag);
@@ -700,7 +804,252 @@
       window.addEventListener("resize", function () { applySheet(); });
 
 
-      // Arrow keys: move one word down/up (sheet fixed, list scrolls)
+
+      var AUDIO_SLUGS = {"単語": "tango", "塊": "katamari"};
+      /* ---------- audio ---------- */
+      /* Positions in saijuyo-index.json were measured on the final CBR
+         mp3 files (silence detection after encoding), so cue points do
+         not drift. Playback uses WebAudio offset/duration (sample
+         accurate); HTMLAudio fallback waits for the seeked event. */
+      var audioIndexes = {};      // catKey -> {files:[...], words:[[n,en,fileIdx,start,end],...]}
+      var audioCtx = null;
+      var audioBufferCache = { file: "", buffer: null };
+      var speakToken = 0;
+      var speakSource = null;
+      var speakingRowEl = null;
+
+      function audioAvailable() { return true; }
+
+      function updateSpeakBtn() {
+        linkToggle.textContent = linkOn ? "連動 ON" : "連動 OFF";
+        linkToggle.classList.toggle("on", linkOn);
+        linkToggle.setAttribute("aria-pressed", linkOn ? "true" : "false");
+        if (!audioAvailable()) {
+          speakBtn.disabled = true;
+          linkToggle.disabled = true;
+          speakNote.textContent = "";
+        } else {
+          speakBtn.disabled = false;
+          linkToggle.disabled = false;
+          speakNote.textContent = sheet.on ? "" : "（押すと赤シートON）";
+        }
+      }
+      linkToggle.addEventListener("click", function () {
+        linkOn = !linkOn;
+        lsSet("eiken5-redsheet-v1:link", linkOn ? "1" : "0");
+        lastLinkedKey = "";
+        updateSpeakBtn();
+      });
+      function maybeSpeakLinked() {
+        if (!linkOn || !sheet.on || !audioAvailable()) return;
+        updateHidden();
+        var row = topHiddenRow();
+        if (!row) return;
+        var cb = row.querySelector('input[type="checkbox"]');
+        var key = cat().key + ":" + (cb ? cb.getAttribute("data-i") : "");
+        if (key === lastLinkedKey || key === lastSpokenKey) return;
+        lastLinkedKey = key;
+        speakTop();
+      }
+
+      function topHiddenRow() {
+        // first rendered row intersecting the sheet band, topmost first
+        if (!sheet.on || renderedRows.length === 0) return null;
+        var bandTop = scroller.scrollTop + sheet.top + 2;
+        var bandBottom = scroller.scrollTop + sheet.top + sheet.height - 2;
+        for (var i = 0; i < renderedRows.length; i++) {
+          var r = renderedRows[i];
+          if (r.offsetTop + r.offsetHeight <= bandTop) continue;
+          if (r.offsetTop >= bandBottom) return null;
+          return r;
+        }
+        return null;
+      }
+
+      function loadAudioIndex(catKey) {
+        if (audioIndexes[catKey]) return Promise.resolve(audioIndexes[catKey]);
+        var name = AUDIO_SLUGS[catKey] + "-index.json";
+        return fetch("audio/" + name)
+          .then(function (r) {
+            if (!r.ok) throw new Error("index " + r.status);
+            return r.json();
+          })
+          .then(function (j) { audioIndexes[catKey] = j; return j; });
+      }
+
+      function ensureCtx() {
+        if (audioCtx) {
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return audioCtx;
+        }
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { audioCtx = new AC({ sampleRate: 24000 }); }
+        catch (e) { audioCtx = new AC(); }
+        return audioCtx;
+      }
+
+      function loadBuffer(fileName) {
+        if (audioBufferCache.file === fileName && audioBufferCache.buffer) {
+          return Promise.resolve(audioBufferCache.buffer);
+        }
+        var ctx = ensureCtx();
+        var url = "audio/" + fileName;
+        return fetch(url)
+          .then(function (r) {
+            if (!r.ok) throw new Error("audio " + r.status);
+            return r.arrayBuffer();
+          })
+          .then(function (buf) { return ctx.decodeAudioData(buf); })
+          .then(function (decoded) {
+            // keep only one decoded 500-word buffer in memory
+            audioBufferCache = { file: fileName, buffer: decoded };
+            return decoded;
+          });
+      }
+
+      function clearSpeaking() {
+        if (speakingRowEl) speakingRowEl.classList.remove("speaking");
+        speakingRowEl = null;
+        speakSource = null;
+      }
+
+      function stopSpeaking() {
+        speakToken++;
+        if (speakSource) {
+          try { speakSource.onended = null; speakSource.stop(); } catch (e) {}
+        }
+        clearSpeaking();
+      }
+
+      function playSegmentWebAudio(buffer, start, end, token, done) {
+        var ctx = ensureCtx();
+        var src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        speakSource = src;
+        var offset = Math.max(0, start - 0.05);
+        var duration = (end - start) + 0.10;
+        src.onended = function () {
+          if (token !== speakToken) return;
+          speakSource = null;
+          done();
+        };
+        src.start(0, offset, duration);
+      }
+
+      function playSegmentHtmlAudio(url, start, end, token, done) {
+        var a = new Audio(url);
+        a.preload = "auto";
+        speakSource = { stop: function () { a.pause(); }, onended: null };
+        var stopAt = end + 0.05;
+        a.addEventListener("seeked", function () {
+          if (token !== speakToken) return;
+          a.play().catch(function () { done(); });
+        }, { once: true });
+        a.addEventListener("timeupdate", function () {
+          if (a.currentTime >= stopAt) {
+            a.pause();
+            if (token === speakToken) done();
+          }
+        });
+        a.addEventListener("error", function () {
+          if (token === speakToken) done();
+        }, { once: true });
+        a.currentTime = Math.max(0, start - 0.05);
+      }
+
+      function speakTop() {
+        if (!audioAvailable()) return;
+        if (!sheet.on) setSheet(true);
+        updateHidden();
+        var row = topHiddenRow();
+        if (!row) {
+          speakNote.textContent = "シートの下に語がありません";
+          return;
+        }
+        speakRow(row);
+      }
+      function speakRow(row) {
+        if (!audioAvailable() || !row) return;
+        var cb = row.querySelector('input[type="checkbox"]');
+        var itemIdx = cb ? Number(cb.getAttribute("data-i")) : -1;
+        var n = itemIdx + 1; // serial number within 最重要
+        lastSpokenKey = cat().key + ":" + itemIdx;
+        stopSpeaking();
+        var token = speakToken;
+        speakingRowEl = row;
+        row.classList.add("speaking");
+        speakBtn.disabled = true;
+        speakBtn.textContent = "読み込み中…";
+        loadAudioIndex(cat().key)
+          .then(function (idx) {
+            var w = idx.words[n - 1];
+            if (!w || w[0] !== n) throw new Error("word not in index");
+            var fileIdx = w[2], start = w[3], end = w[4];
+            speakNote.textContent = "No." + n + " を読み上げ中";
+            var playsLeft = 2;
+            function afterPlay() {
+              if (token !== speakToken) return;
+              playsLeft--;
+              if (playsLeft > 0) {
+                setTimeout(function () {
+                  if (token === speakToken) playOnce();
+                }, 280);
+              } else {
+                clearSpeaking();
+                speakBtn.disabled = false;
+                speakBtn.textContent = "🔊 一番上の語を読み上げ";
+                speakNote.textContent = "";
+              }
+            }
+            function playOnce() {
+              if (ensureCtx()) {
+                loadBuffer(idx.files[fileIdx].file)
+                  .then(function (buffer) {
+                    if (token !== speakToken) return;
+                    speakBtn.textContent = "🔊 一番上の語を読み上げ";
+                    playSegmentWebAudio(buffer, start, end, token, afterPlay);
+                  })
+                  .catch(function () {
+                    if (token !== speakToken) return;
+                    playSegmentHtmlAudio(
+                      "audio/" + idx.files[fileIdx].file,
+                      start, end, token, afterPlay);
+                  });
+              } else {
+                playSegmentHtmlAudio(
+                  "audio/" + idx.files[fileIdx].file,
+                  start, end, token, afterPlay);
+              }
+            }
+            playOnce();
+          })
+          .catch(function () {
+            if (token !== speakToken) return;
+            clearSpeaking();
+            speakBtn.disabled = false;
+            speakBtn.textContent = "🔊 一番上の語を読み上げ";
+            speakNote.textContent = "音声を読み込めませんでした";
+          });
+      }
+      speakBtn.addEventListener("click", speakTop);
+      content.addEventListener("click", function (e) {
+        var ja = e.target.closest ? e.target.closest(".ja") : null;
+        if (ja) {
+          var prow = ja.closest(".row");
+          if (prow && prow.classList.contains("hide-ja")) {
+            prow.classList.add("peek");
+            setTimeout(function () { prow.classList.remove("peek"); }, 1400);
+          }
+          return;
+        }
+        var en = e.target.closest ? e.target.closest(".en") : null;
+        if (!en || !audioAvailable()) return;
+        e.preventDefault();
+        speakRow(en.closest(".row"));
+      });
+      // Arrow keys / ▲▼: move the sheet one word down/up and speak it
       document.addEventListener("keydown", function (e) {
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
         var t = e.target;
@@ -708,34 +1057,47 @@
         if (tag === "SELECT" || tag === "TEXTAREA" ||
             (tag === "INPUT" && t.type !== "checkbox") ||
             (t && t.isContentEditable)) return;
-        if (renderedRows.length === 0) return;
         e.preventDefault();
+        moveOne(e.key === "ArrowDown" ? 1 : -1);
+      });
+      function moveOne(dir) {
+        if (renderedRows.length === 0) return;
         if (!sheet.on) setSheet(true);
         updateHidden();
-        var bandTop = scroller.scrollTop + sheet.top + 2;
-        var bandBottom = scroller.scrollTop + sheet.top + sheet.height - 2;
-        var cur = null;
-        for (var i = 0; i < renderedRows.length; i++) {
-          var r = renderedRows[i];
-          if (r.offsetTop + r.offsetHeight <= bandTop) continue;
-          if (r.offsetTop >= bandBottom) break;
-          cur = r; break;
-        }
+        var cur = topHiddenRow();
         var idx = cur ? renderedRows.indexOf(cur) : 0;
-        idx += e.key === "ArrowDown" ? 1 : -1;
+        idx += dir;
         idx = Math.max(0, Math.min(renderedRows.length - 1, idx));
         var row = renderedRows[idx];
+        // Keep the sheet fixed and scroll the list so the row top
+        // aligns exactly with the sheet top edge (no drift).
         scroller.scrollTop = row.offsetTop - sheet.top;
         if (Math.abs((row.offsetTop - scroller.scrollTop) - sheet.top) > 0.5) {
+          // near list end/start: scroll clamped, move sheet instead
           sheet.top = row.offsetTop - scroller.scrollTop;
         }
         applySheet();
         saveSheet();
+        if (audioAvailable()) speakRow(row);
+      }
+      document.getElementById("moveDown").addEventListener("click", function () { moveOne(1); });
+      document.getElementById("moveUp").addEventListener("click", function () { moveOne(-1); });
+      document.addEventListener("keydown", function (e) {
+        if (e.code !== "Space" || e.repeat) return;
+        var t = e.target;
+        var tag = t && t.tagName;
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" ||
+            tag === "BUTTON" || (t && t.isContentEditable)) return;
+        if (!audioAvailable()) return;
+        e.preventDefault();
+        speakTop();
       });
+
 
       /* ---------- init ---------- */
       refreshTabs();
       refreshBlocks();
+      updateSpeakBtn();
       sheet.top = Math.round(wrapH() * sheetTopFrac);
       render();
       applySheet();
