@@ -317,7 +317,7 @@
         </span>
         <div class="spacer"></div>
         <span class="status" id="status"></span>
-        <span class="note">個人学習用 ver5</span>
+        <span class="note">個人学習用 ver6</span>
       </div>
       </div>
     </header>
@@ -736,11 +736,14 @@
       }
       scroller.addEventListener("scroll", queueUpdateHidden, { passive: true });
       var scrollSpeakTimer = null;
-      scroller.addEventListener("scroll", function () {
+      function queueLinkedSpeak() {
         if (!linkOn) return;
         clearTimeout(scrollSpeakTimer);
-        scrollSpeakTimer = setTimeout(maybeSpeakLinked, 400);
-      }, { passive: true });
+        scrollSpeakTimer = setTimeout(maybeSpeakLinked, 250);
+      }
+      scroller.addEventListener("scroll", queueLinkedSpeak, { passive: true });
+      scroller.addEventListener("touchend", queueLinkedSpeak, { passive: true });
+      scroller.addEventListener("pointerup", queueLinkedSpeak, { passive: true });
 
       /* drag to move (handle only) */
       var drag = null;
@@ -816,6 +819,7 @@
         lsSet("eiken5-redsheet-v1:link", linkOn ? "1" : "0");
         lastLinkedKey = "";
         updateSpeakBtn();
+        if (linkOn) unlockAudio();
       });
       function maybeSpeakLinked() {
         if (!linkOn || !sheet.on || !audioAvailable()) return;
@@ -864,6 +868,29 @@
         try { audioCtx = new AC({ sampleRate: 24000 }); }
         catch (e) { audioCtx = new AC(); }
         return audioCtx;
+      }
+
+      // Android Chrome keeps an AudioContext created outside a user
+      // gesture suspended, so linked (scroll-triggered) playback can
+      // silently fail. Create/resume it on every gesture instead.
+      function unlockAudio() {
+        var ctx = ensureCtx();
+        if (ctx && ctx.state === "suspended") {
+          var p = ctx.resume();
+          if (p && p.catch) p.catch(function () {});
+        }
+      }
+      document.addEventListener("pointerdown", unlockAudio, { passive: true });
+      document.addEventListener("touchstart", unlockAudio, { passive: true });
+      document.addEventListener("click", unlockAudio);
+      function resumeCtx(ctx) {
+        if (!ctx) return Promise.resolve(false);
+        if (ctx.state === "running") return Promise.resolve(true);
+        var p;
+        try { p = ctx.resume(); } catch (e) { return Promise.resolve(false); }
+        if (!p || !p.then) return Promise.resolve(ctx.state === "running");
+        return p.then(function () { return ctx.state === "running"; },
+                      function () { return false; });
       }
 
       function loadBuffer(fileName) {
@@ -922,7 +949,7 @@
         var stopAt = end + 0.05;
         a.addEventListener("seeked", function () {
           if (token !== speakToken) return;
-          a.play().catch(function () { done(); });
+          a.play().catch(function () { done(false); });
         }, { once: true });
         a.addEventListener("timeupdate", function () {
           if (a.currentTime >= stopAt) {
@@ -931,7 +958,7 @@
           }
         });
         a.addEventListener("error", function () {
-          if (token === speakToken) done();
+          if (token === speakToken) done(false);
         }, { once: true });
         a.currentTime = Math.max(0, start - 0.05);
       }
@@ -952,9 +979,20 @@
         var cb = row.querySelector('input[type="checkbox"]');
         var itemIdx = cb ? Number(cb.getAttribute("data-i")) : -1;
         var n = itemIdx + 1; // serial number within 最重要
-        lastSpokenKey = cat().key + ":" + itemIdx;
+        var speakKey = cat().key + ":" + itemIdx;
+        lastSpokenKey = speakKey;
         stopSpeaking();
         var token = speakToken;
+        function failSpeak() {
+          if (token !== speakToken) return;
+          // do not count a failed play as spoken: allow retry
+          if (lastSpokenKey === speakKey) lastSpokenKey = "";
+          if (lastLinkedKey === speakKey) lastLinkedKey = "";
+          clearSpeaking();
+          speakBtn.disabled = false;
+          speakBtn.textContent = "🔊 一番上の語を読み上げ";
+          speakNote.textContent = "音声を読み込めませんでした";
+        }
         speakingRowEl = row;
         row.classList.add("speaking");
         speakBtn.disabled = true;
@@ -966,8 +1004,9 @@
             var fileIdx = w[2], start = w[3], end = w[4];
             speakNote.textContent = "No." + n + " を読み上げ中";
             var playsLeft = 2;
-            function afterPlay() {
+            function afterPlay(ok) {
               if (token !== speakToken) return;
+              if (ok === false) { failSpeak(); return; }
               playsLeft--;
               if (playsLeft > 0) {
                 setTimeout(function () {
@@ -981,8 +1020,12 @@
               }
             }
             function playOnce() {
-              if (ensureCtx()) {
-                loadBuffer(idx.files[fileIdx].file)
+              var ctx = ensureCtx();
+              if (ctx) {
+                resumeCtx(ctx).then(function (running) {
+                  if (token !== speakToken) return;
+                  if (!running) { failSpeak(); return; }
+                  loadBuffer(idx.files[fileIdx].file)
                   .then(function (buffer) {
                     if (token !== speakToken) return;
                     speakBtn.textContent = "🔊 一番上の語を読み上げ";
@@ -994,6 +1037,7 @@
                       "audio/" + idx.files[fileIdx].file,
                       start, end, token, afterPlay);
                   });
+                });
               } else {
                 playSegmentHtmlAudio(
                   "audio/" + idx.files[fileIdx].file,
@@ -1002,13 +1046,7 @@
             }
             playOnce();
           })
-          .catch(function () {
-            if (token !== speakToken) return;
-            clearSpeaking();
-            speakBtn.disabled = false;
-            speakBtn.textContent = "🔊 一番上の語を読み上げ";
-            speakNote.textContent = "音声を読み込めませんでした";
-          });
+          .catch(function () { failSpeak(); });
       }
       speakBtn.addEventListener("click", speakTop);
       content.addEventListener("click", function (e) {
